@@ -130,6 +130,73 @@ function entry(data, provider, model) {
   return nonzero(c) ? { input: c.input || 0, output: c.output || 0, cacheRead: c.cache_read || 0 } : null;
 }
 
+// ---- live OpenRouter list-price fallback -------------------------------
+// The local opencode catalog (models.json) is a snapshot and misses plenty of
+// paid listings (OpenRouter alone lists 477 models). When nothing local matches
+// we consult OpenRouter's public model list, cached on disk for 12h and
+// refreshed in the background so no request ever waits on the network.
+// Rates are USD per token there, so ×1e6 to match the local catalog's unit.
+const OR_URL = 'https://openrouter.ai/api/v1/models';
+const OR_TTL = 12 * 60 * 60 * 1000;
+const OR_DIR = path.join(process.env.USERPROFILE || process.env.HOME || process.cwd(), '.cache', 'opencode-statboard');
+const OR_FILE = path.join(OR_DIR, 'openrouter-models.json');
+let orCache = { at: 0, models: null, refreshing: false };
+
+function orLoad() {
+  if (orCache.models) return orCache;
+  try {
+    const o = JSON.parse(fs.readFileSync(OR_FILE, 'utf8'));
+    if (o && o.models && o.fetchedAt) orCache = { at: o.fetchedAt, models: o.models, refreshing: false };
+  } catch (_) { /* first run: no cache yet */ }
+  return orCache;
+}
+function orRefresh() {
+  if (orCache.refreshing) return;
+  orCache.refreshing = true;
+  const run = async () => {
+    try {
+      const res = await fetch(OR_URL, { headers: { 'user-agent': 'opencode-statboard' } });
+      if (!res.ok) return;
+      const j = await res.json();
+      const models = {};
+      for (const m of (j.data || [])) {
+        const p = m.pricing || {};
+        const input = Number(p.prompt || 0) * 1e6;
+        const output = Number(p.completion || 0) * 1e6;
+        const cacheRead = Number(p.input_cache_read || 0) * 1e6;
+        if (!(input > 0) && !(output > 0)) continue; // free listings carry no paid basis
+        models[m.id] = { input, output, cacheRead };
+      }
+      orCache = { at: Date.now(), models, refreshing: false };
+      try { fs.mkdirSync(OR_DIR, { recursive: true }); fs.writeFileSync(OR_FILE, JSON.stringify({ fetchedAt: orCache.at, models })); } catch (_) {}
+    } catch (_) { orCache.refreshing = false; }
+  };
+  run();
+}
+function orEntry(provider, model) {
+  const c = orLoad();
+  if (!c.models) {
+    if (Date.now() - c.at > OR_TTL) orRefresh();
+    return null;
+  }
+  if (Date.now() - c.at > OR_TTL) orRefresh();
+  const bare = stripFree(model);
+  const cands = [];
+  const push = (s) => { if (s && !cands.includes(s)) cands.push(s); };
+  push(`${provider}/${model}`); push(`${provider}/${bare}`);
+  push(model); push(bare);
+  if (model.includes('/')) { const rest = model.split('/').slice(1).join('/'); push(rest); push(stripFree(rest)); }
+  for (const id of cands) if (c.models[id]) return { ...c.models[id], id };
+  // Last resort: unique match on the final path segment (deepseek-ai/deepseek-v4.1-flash
+  // → deepseek/deepseek-v4.1-flash). Only when exactly one paid listing matches.
+  const last = String(bare).split('/').pop();
+  if (last && last !== 'unknown') {
+    const hits = Object.keys(c.models).filter((id) => id.split('/').pop() === last);
+    if (hits.length === 1) return { ...c.models[hits[0]], id: hits[0] };
+  }
+  return null;
+}
+
 // Map a usage model (provider/model as recorded in the DB) to paid rates.
 function priceFor(provider, model) {
   const cat = loadCatalog();
@@ -202,6 +269,10 @@ function priceFor(provider, model) {
     const r2 = mk(freeMapping.provider, freeMapping.model, 'proxy');
     if (r2) return r2;
   }
+
+  // Live OpenRouter list price (paid twin of a free/unknown model).
+  const or = orEntry(provider, model);
+  if (or) return { input: or.input, output: or.output, cacheRead: or.cacheRead, source: `openrouter:${or.id}`, kind: 'openrouter' };
 
   return null;
 }

@@ -150,6 +150,7 @@
   .badge.exact { color: #3fb950; border-color: rgba(63,185,80,.4); }
   .badge.sibling { color: #58a6ff; border-color: rgba(88,166,255,.4); }
   .badge.proxy { color: #d29922; border-color: rgba(210,153,34,.4); }
+  .badge.openrouter { color: #a371f7; border-color: rgba(163,113,247,.4); }
   .badge.partial { color: #f778ba; border-color: rgba(247,120,186,.4); }
   .badge.unpriced { color: #f85149; border-color: rgba(248,81,73,.4); }
   .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
@@ -342,6 +343,7 @@
     <span><span class="badge exact" data-i18n="kindExact">exact</span> <span data-i18n="kindExactTip">own provider + own list price</span></span>
     <span><span class="badge sibling" data-i18n="kindSibling">sibling</span> <span data-i18n="kindSiblingTip">same provider, -free variant stripped</span></span>
     <span><span class="badge proxy" data-i18n="kindProxy">proxy</span> <span data-i18n="kindProxyTip">borrowed price from another provider (estimate)</span></span>
+    <span><span class="badge openrouter" data-i18n="kindOpenrouter">openrouter</span> <span data-i18n="kindOpenrouterTip">live OpenRouter list price for the paid twin</span></span>
     <span><span class="badge partial" data-i18n="kindPartial">partial</span> <span data-i18n="kindPartialTip">part priced, part not in catalog</span></span>
     <span><span class="badge unpriced" data-i18n="kindUnpriced">unpriced</span> <span data-i18n="kindUnpricedTip">not in catalog — market/saved unknown</span></span>
   </div>
@@ -398,6 +400,8 @@ const STRINGS = {
     kindExactTip: 'own provider + own list price',
     kindSiblingTip: 'same provider, -free variant stripped',
     kindProxyTip: 'borrowed price from another provider (estimate)',
+    kindOpenrouter: 'openrouter',
+    kindOpenrouterTip: 'live OpenRouter list price for the paid twin',
     kindPartialTip: 'part of the usage priced, rest not in catalog',
     kindUnpricedTip: 'not in catalog — market/saved unknown',
     legacyAgent: 'legacy',
@@ -444,6 +448,8 @@ const STRINGS = {
     kindExactTip: '同供應商同名牌價',
     kindSiblingTip: '同供應商，去掉 -free 變體',
     kindProxyTip: '借用其他供應商牌價（代估）',
+    kindOpenrouter: 'openrouter',
+    kindOpenrouterTip: 'OpenRouter 即時牌價（同級付費版）',
     kindPartialTip: '部分用量有牌價，其餘查無',
     kindUnpricedTip: '目錄查無 — 市價／節省未知',
     legacyAgent: '舊版',

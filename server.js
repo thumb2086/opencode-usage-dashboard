@@ -992,7 +992,7 @@ function getStatsFromDb(days) {
         }
         marketTotal += mk.market;
         savedTotal += mk.saved;
-        if (mk.kind === 'proxy') proxyMarket += mk.market;
+        if (mk.kind === 'proxy' || mk.kind === 'openrouter') proxyMarket += mk.market;
       }
       marketTotal = Math.round(marketTotal * 10000) / 10000;
       savedTotal = Math.round(savedTotal * 10000) / 10000;
@@ -1340,7 +1340,7 @@ function buildReportFromDb(days) {
   statsR.cost.priceAsOf = pricing.catalogInfo().ok ? new Date(pricing.catalogInfo().mtimeMs).toISOString() : null;
   statsR.cost.unpricedRows = pProviderRows.filter((r) => !r.priced).length;
   statsR.cost.unpricedTokens = pProviderRows.filter((r) => !r.priced).reduce((s, r) => s + r.tok_in + r.tok_out + r.tok_reasoning + r.cache_read, 0);
-  const proxyMkt = pProviderRows.filter((r) => r.kind === 'proxy').reduce((s, r) => s + (r.market || 0), 0);
+  const proxyMkt = pProviderRows.filter((r) => r.kind === 'proxy' || r.kind === 'openrouter').reduce((s, r) => s + (r.market || 0), 0);
   statsR.cost.proxyShare = statsR.cost.marketTotal > 0 ? Math.round((proxyMkt / statsR.cost.marketTotal) * 1000) / 10 : null;
 
   return {
