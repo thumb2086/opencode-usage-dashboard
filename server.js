@@ -741,7 +741,20 @@ function getAttrAll() {
 function getAttrPeriod(startMs) {
   if (!attrAllCache) refreshAttrBundle();
   if (!attrAllCache) return EMPTY_ATTR;
-  return attrAllCache.a.periods.get(startMs) || attrAllCache.a;
+  const periods = attrAllCache.a.periods;
+  const hit = periods.get(startMs);
+  if (hit) return hit;
+  // Key miss must NEVER fall back to the all-time buckets: that silently
+  // rendered lifetime tokens inside a Daily/Weekly card (the "7 days shows
+  // all-time models" bug). Pick the deepest slice that starts at or before
+  // the requested boundary; only a boundary older than every slice (or a
+  // bundle with no slices) legitimately means "all time".
+  let best = null;
+  for (const [k, sl] of periods) {
+    if (k === 0) continue;
+    if (k <= startMs && (!best || k > best.start)) best = sl;
+  }
+  return best || attrAllCache.a;
 }
 // Kick a fresh scan. The scan runs in a WORKER THREAD because it is
 // synchronous better-sqlite3 + JSON work: inline it froze the event loop for
@@ -804,7 +817,7 @@ function spawnAttrWorker(now, rev) {
   }
   let w;
   try {
-    w = new Worker(ATTR_WORKER, { workerData: { now, toolsStartMs: 0, dbRevision: rev } });
+    w = new Worker(ATTR_WORKER, { workerData: { now, toolsStartMs: 0, dbRevision: rev, dbPath: process.env.OPENCODE_DATA || '' } });
   } catch (e) {
     // Worker unavailable (very old Node / restricted env): build inline.
     console.error('attr worker spawn failed, building inline:', e.message);
@@ -1145,7 +1158,7 @@ function periodStartMs(days, now) {
 }
 
 function buildReportFromDb(days) {
-  const now = Date.now();
+  const now = attrAllCache ? attrAllCache.at : Date.now(); // use bundle time for consistency
   const startMs = periodStartMs(days, now);
   const label = days === -1 ? 'All' : days <= 1 ? 'Daily' : days <= 7 ? 'Weekly' : 'Monthly';
 
@@ -1338,7 +1351,7 @@ function buildReportFromDb(days) {
     providers: pProviderRows,
     sessions: pSessionRows,
     priceAsOf: statsR.cost.priceAsOf,
-    generatedAt: now,
+    generatedAt: aNow, // bundle build time (consistent with period bucket boundaries)
   };
 }
 

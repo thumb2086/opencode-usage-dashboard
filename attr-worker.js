@@ -1,7 +1,9 @@
 const { parentPort, workerData } = require('worker_threads');
+if (workerData && workerData.dbPath && !process.env.OPENCODE_DATA) {
+  process.env.OPENCODE_DATA = workerData.dbPath;
+}
 const srv = require('./server.js');
 
-// I/O throttling parameters (from env, with defaults)
 const ITHROTTLE_BATCH = parseInt(process.env.OPENCODE_ITHROTTLE_BATCH || '1000', 10);
 const ITHROTTLE_DELAY_MS = parseInt(process.env.OPENCODE_ITHROTTLE_DELAY_MS || '5', 10);
 
