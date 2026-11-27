@@ -294,9 +294,10 @@ function splitModelName(name) {
 function marketOf(tok, provider, model) {
   const pr = pricing.priceFor(provider, model);
   if (!pr) return { market: null, saved: null, pricedAs: null, priced: false, kind: 'unpriced' };
-  const market = pricing.marketOf(tok, pr);
+  const marketRaw = pricing.marketOf(tok, pr);
   const r4m = (v) => Math.round(v * 10000) / 10000;
-  return { market: r4m(market), saved: r4m(market - (tok.cost || 0)), pricedAs: pr.source, priced: true, kind: pr.kind };
+  // Calculate saved from unrounded market to avoid double-rounding error.
+  return { market: r4m(marketRaw), saved: r4m(marketRaw - (tok.cost || 0)), pricedAs: pr.source, priced: true, kind: pr.kind };
 }
 
 // Hybrid usage attribution over [startMs, endMs).
@@ -966,6 +967,7 @@ function getStatsFromDb(days) {
     if (info.ok) {
       priceAsOf = new Date(info.mtimeMs).toISOString();
       marketTotal = 0;
+      savedTotal = 0;
       for (const [name, m] of Object.entries(attr.perModel)) {
         const { provider, model } = splitModelName(name);
         const tok = { input: m.input, output: m.output, reasoning: m.reasoning, cacheRead: m.cacheRead, cost: m.cost };
@@ -976,10 +978,11 @@ function getStatsFromDb(days) {
           continue;
         }
         marketTotal += mk.market;
+        savedTotal += mk.saved;
         if (mk.kind === 'proxy') proxyMarket += mk.market;
       }
       marketTotal = Math.round(marketTotal * 10000) / 10000;
-      savedTotal = Math.round((marketTotal - T.cost) * 10000) / 10000;
+      savedTotal = Math.round(savedTotal * 10000) / 10000;
       proxyMarket = Math.round(proxyMarket * 10000) / 10000;
     }
   }
@@ -1318,6 +1321,7 @@ function buildReportFromDb(days) {
   const sumMkt = (rows) => rows.reduce((s, r) => s + (r.market || 0), 0);
   const sumSaved = (rows) => rows.reduce((s, r) => s + (r.saved || 0), 0);
   statsR.cost.marketTotal = Math.round(sumMkt(pProviderRows) * 10000) / 10000;
+  // savedTotal = sum of per-model saved so it always matches the model table.
   statsR.cost.savedTotal = Math.round(sumSaved(pProviderRows) * 10000) / 10000;
   statsR.cost.savedPct = statsR.cost.marketTotal > 0 ? Math.round((statsR.cost.savedTotal / statsR.cost.marketTotal) * 1000) / 10 : null;
   statsR.cost.priceAsOf = pricing.catalogInfo().ok ? new Date(pricing.catalogInfo().mtimeMs).toISOString() : null;

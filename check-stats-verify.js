@@ -74,7 +74,18 @@ const pricing = require('./pricing');
       expMarket = Math.round(expMarket * 10000) / 10000;
       proxyMarket = Math.round(proxyMarket * 10000) / 10000;
       chkGrow('cost.marketTotal', d.cost.marketTotal, expMarket, Math.max(0.05, expMarket * 0.02));
-      chkGrow('cost.savedTotal', d.cost.savedTotal, Math.round((expMarket - tt.cost) * 10000) / 10000, Math.max(0.05, expMarket * 0.02));
+      // expected savedTotal = sum of per-model saved (same as server)
+      let expSaved = 0;
+      for (const [name, m] of Object.entries(exp.perModel)) {
+        const i = name.indexOf('/');
+        const provider = i < 0 ? 'unknown' : name.slice(0, i);
+        const model = i < 0 ? name : name.slice(i + 1);
+        const pr = pricing.priceFor(provider, model);
+        if (!pr) continue;
+        const mk = pricing.marketOf({ input: m.input, output: m.output, reasoning: m.reasoning, cacheRead: m.cacheRead }, pr) || 0;
+        expSaved += Math.round((mk - m.cost) * 10000) / 10000;
+      }
+      chkGrow('cost.savedTotal', d.cost.savedTotal, Math.round(expSaved * 10000) / 10000, Math.max(0.05, expMarket * 0.02));
       chk('cost.unpricedRows', d.cost.unpricedRows, unpricedRows);
       chkGrow('cost.unpricedTokens', d.cost.unpricedTokens, unpricedTokens, Math.max(1e6, unpricedTokens * 0.02));
       chk('cost.proxyShare', d.cost.proxyShare, expMarket > 0 ? Math.round((proxyMarket / expMarket) * 1000) / 10 : null, 0.2);
