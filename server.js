@@ -1539,8 +1539,7 @@ const server = http.createServer(async (req, res) => {
 // helpers and bail out before any server-side side effect (listening, timers,
 // signal handlers). `bin` points straight at this file, so a normal
 // `opencode-dashboard` run always has require.main === module.
-if (require.main !== module) {
-  // ---- OpenRouter quota (key-level remaining credits & free-tier RPD) ------
+// ---- OpenRouter quota (key-level remaining credits & free-tier RPD) ------
 const OR_KEY_FILE = path.join(process.env.USERPROFILE || process.env.HOME || '', '.thumb-secrets', 'openrouter-keys.txt');
 const OR_QUOTA_TTL = 5 * 60 * 1000;
 let orQuotaCache = { at: 0, data: null };
@@ -1596,7 +1595,10 @@ async function fetchOpenRouterQuota() {
   return result;
 }
 
-module.exports = {
+
+
+if (require.main !== module) {
+  module.exports = {
     buildAttrBundle,
     serializeBundle,
     reviveBundle,
