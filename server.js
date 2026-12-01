@@ -1513,6 +1513,11 @@ const server = http.createServer(async (req, res) => {
       }
       respond({ ok: true, path: dbPath, files, totalSize, pragma });
     } catch (e) { respond({ ok: false, error: e.message }); }
+  } else if (u === '/api/openrouter-quota') {
+    try {
+      const q = await fetchOpenRouterQuota();
+      respond(q);
+    } catch (e) { respond({ ok: false, error: e.message, accounts: [] }); }
   } else if (u === '/') {
     loadIndexHtml((err, data) => {
       if (err) {
@@ -1535,7 +1540,63 @@ const server = http.createServer(async (req, res) => {
 // signal handlers). `bin` points straight at this file, so a normal
 // `opencode-dashboard` run always has require.main === module.
 if (require.main !== module) {
-  module.exports = {
+  // ---- OpenRouter quota (key-level remaining credits & free-tier RPD) ------
+const OR_KEY_FILE = path.join(process.env.USERPROFILE || process.env.HOME || '', '.thumb-secrets', 'openrouter-keys.txt');
+const OR_QUOTA_TTL = 5 * 60 * 1000;
+let orQuotaCache = { at: 0, data: null };
+
+function readOpenRouterKeys() {
+  const keys = [];
+  for (const name of ['OPENROUTER_API_KEY', 'OPENROUTER_API_KEY_PRIMARY', 'OPENROUTER_API_KEY_FREE']) {
+    const v = process.env[name];
+    if (v) keys.push({ label: name.replace('OPENROUTER_API_KEY_', '').replace('OPENROUTER_API_KEY', 'PRIMARY'), key: v.trim() });
+  }
+  if (keys.length === 0) {
+    try {
+      const lines = fs.readFileSync(OR_KEY_FILE, 'utf8').split(/\r?\n/);
+      for (const line of lines) {
+        const m = line.match(/^OPENROUTER_KEY_(\w+)\s*=\s*(sk-or-v1-[a-f0-9]+)/);
+        if (m) keys.push({ label: m[1], key: m[2] });
+      }
+    } catch (_) { /* no file: skip */ }
+  }
+  const seen = new Set();
+  return keys.filter((k) => { if (seen.has(k.key)) return false; seen.add(k.key); return true; });
+}
+
+async function fetchOpenRouterQuota() {
+  const now = Date.now();
+  if (orQuotaCache.data && now - orQuotaCache.at < OR_QUOTA_TTL) return orQuotaCache.data;
+  const keys = readOpenRouterKeys();
+  if (keys.length === 0) return { ok: false, error: 'no keys found', accounts: [] };
+  const accounts = [];
+  for (const { label, key } of keys) {
+    try {
+      const r = await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + key } });
+      if (!r.ok) { accounts.push({ label, error: 'HTTP ' + r.status }); continue; }
+      const j = await r.json();
+      const d = j.data || {};
+      const eb = d.effective_budget || {};
+      accounts.push({
+        label, limitUsd: d.limit != null ? d.limit : null, usedUsd: d.usage || 0,
+        remainingUsd: d.limit_remaining != null ? d.limit_remaining : null,
+        dailyUsed: d.usage_daily || 0, weeklyUsed: d.usage_weekly || 0, monthlyUsed: d.usage_monthly || 0,
+        isFreeTier: !!d.is_free_tier, expiresAt: d.expires_at || null,
+        freeModelDaily: d.free_model_daily_requests || null,
+        budgetScope: eb.scope || null, budgetLimit: eb.limit_usd != null ? eb.limit_usd : null,
+        budgetSpend: eb.spend_usd != null ? eb.spend_usd : null,
+        budgetRemaining: eb.remaining_usd != null ? eb.remaining_usd : null,
+        budgetResetInterval: eb.reset_interval || null, budgetResetsAt: eb.resets_at || null,
+        fetchedAt: now,
+      });
+    } catch (e) { accounts.push({ label, error: String(e && e.message || e) }); }
+  }
+  const result = { ok: true, accounts, fetchedAt: now, resetUtc: '00:00 UTC (08:00 TW)' };
+  orQuotaCache = { at: now, data: result };
+  return result;
+}
+
+module.exports = {
     buildAttrBundle,
     serializeBundle,
     reviveBundle,

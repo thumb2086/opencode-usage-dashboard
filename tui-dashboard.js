@@ -40,6 +40,7 @@ const I18N = {
     cost: 'Cost',
     marketValue: 'Market Value',
     saved: 'Saved',
+    openrouterQuota: 'OpenRouter Quota',
     avgCostDay: 'Avg Cost/Day',
     avgTokensDay: 'Avg Tokens/Day',
     projectHeader: '{Project:<45} {Sessions:>10} {Tokens:>18} {Cost:>14}',
@@ -77,7 +78,8 @@ const I18N = {
     total: '總計',
     cost: '成本',
     marketValue: '市場價值',
-    saved: '節省',
+    saved: 'Saved',
+    openrouterQuota: 'OpenRouter 額度',
     avgCostDay: '日均成本',
     avgTokensDay: '日均Token',
     projectHeader: '{專案:<45} {會話:>10} {Token:>18} {成本:>14}',
@@ -117,6 +119,7 @@ const I18N = {
     cost: 'Cost',
     marketValue: 'Market Value',
     saved: 'Saved',
+    openrouterQuota: 'OpenRouter Quota',
     avgCostDay: 'Avg Cost/Day',
     avgTokensDay: 'Avg Tokens/Day',
     projectHeader: '{Project:<45} {Sessions:>10} {Tokens:>18} {Cost:>14}',
@@ -258,6 +261,9 @@ class TUIServer {
 
       // Parse trend
       const trendData = trend.trend || trend;
+
+      // Quota (fire and forget, cached server-side 5 min)
+      this.fetchData('/api/openrouter-quota').then(q => { this.quota = q; }).catch(() => {});
 
       // Handle overview.sessions being a number or object
       const sessionsValue = overview.sessions;
@@ -530,6 +536,21 @@ class TUIServer {
       '{bold}' + t('avgCostDay') + ':{/bold} ' + this.formatCost(cost.avgCostPerDay || 0),
       '{bold}' + t('avgTokensDay') + ':{/bold} ' + this.formatNumber(cost.avgTokensPerDay || 0)
     ];
+    if (this.quota && this.quota.ok && this.quota.accounts && this.quota.accounts.length) {
+      lines.push('');
+      lines.push('{bold}' + t('openrouterQuota') + ':{/bold}');
+      for (const a of this.quota.accounts) {
+        if (a.error) { lines.push('  ' + a.label + ': ' + a.error); continue; }
+        const free = a.freeModelDaily || {};
+        const rem = a.remainingUsd != null ? this.formatCost(a.remainingUsd) : '—';
+        const lim = a.limitUsd != null ? this.formatCost(a.limitUsd) : 'unlimited';
+        const used = this.formatCost(a.usedUsd || 0);
+        const freeLine = free.limit != null ? ('free RPD ' + free.used + '/' + free.limit + ' (left ' + free.remaining + ')') : '';
+        lines.push('  ' + a.label + ': ' + rem + ' / ' + lim + '  (used ' + used + ')' + (a.isFreeTier ? ' [free]' : ''));
+        if (freeLine) lines.push('    ' + freeLine);
+      }
+      lines.push('  {gray-fg}reset 00:00 UTC = 08:00 TW{/gray-fg}');
+    }
     return this.fillScreen(lines);
   }
 

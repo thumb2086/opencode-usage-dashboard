@@ -230,6 +230,12 @@
   </div>
 </details>
 
+<!-- 1b. OpenRouter quota (key-level remaining credits & free-tier RPD) -->
+<details class="tool-section" open id="sec-quota">
+  <summary><h2 data-i18n="openrouterQuota">OpenRouter Quota</h2><span class="scope-tag" id="tag-quota"></span></summary>
+  <div id="quota-body" style="padding:8px 0;font-size:12px;color:var(--muted)"></div>
+</details>
+
 <!-- 2. TREND — bucket count follows the scope -->
 <details class="tool-section" open id="sec-trend">
   <summary><h2 data-i18n="trend">TREND</h2><span class="scope-tag" id="tag-trend"></span></summary>
@@ -402,6 +408,7 @@ const STRINGS = {
     kindProxyTip: 'borrowed price from another provider (estimate)',
     kindOpenrouter: 'openrouter',
     kindOpenrouterTip: 'live OpenRouter list price for the paid twin',
+    openrouterQuota: 'OpenRouter Quota',
     kindPartialTip: 'part of the usage priced, rest not in catalog',
     kindUnpricedTip: 'not in catalog — market/saved unknown',
     legacyAgent: 'legacy',
@@ -450,6 +457,7 @@ const STRINGS = {
     kindProxyTip: '借用其他供應商牌價（代估）',
     kindOpenrouter: 'openrouter',
     kindOpenrouterTip: 'OpenRouter 即時牌價（同級付費版）',
+    openrouterQuota: 'OpenRouter 額度',
     kindPartialTip: '部分用量有牌價，其餘查無',
     kindUnpricedTip: '目錄查無 — 市價／節省未知',
     legacyAgent: '舊版',
@@ -742,6 +750,34 @@ function renderPricing(rep) {
   $('pricing-empty').textContent = prov.length ? '' : t('noData');
 }
 
+function fmtUsd(v) { if (v == null) return EM; return '$' + Number(v).toFixed(4); }
+function renderQuota(q) {
+  const body = $('quota-body');
+  if (!q || !q.ok) { body.textContent = q && q.error ? q.error : t('noData'); return; }
+  const rows = (q.accounts || []).map((a) => {
+    if (a.error) return '<div style="color:var(--err)">' + esc(a.label) + ': ' + esc(a.error) + '</div>';
+    const free = a.freeModelDaily || {};
+    const rem = a.remainingUsd != null ? fmtUsd(a.remainingUsd) : EM;
+    const used = fmtUsd(a.usedUsd || 0);
+    const lim = a.limitUsd != null ? fmtUsd(a.limitUsd) : 'unlimited';
+    const pct = (a.limitUsd && a.limitUsd > 0) ? Math.round(((a.usedUsd || 0) / a.limitUsd) * 100) : null;
+    const freeLine = free.limit != null
+      ? 'free RPD ' + fmt(free.used) + '/' + fmt(free.limit) + ' (left ' + fmt(free.remaining) + ')'
+      : '';
+    const bud = a.budgetRemaining != null ? 'budget left ' + fmtUsd(a.budgetRemaining) + (a.budgetResetInterval ? ' (resets ' + a.budgetResetInterval + ')' : '') : '';
+    return '<div style="margin-bottom:6px"><b>' + esc(a.label) + '</b>'
+      + '  remaining ' + rem + ' / ' + lim + (pct != null ? ' (' + pct + '% used)' : '')
+      + '  used ' + used + (a.isFreeTier ? '  [free tier]' : '')
+      + (freeLine ? '<br>&nbsp;&nbsp;' + freeLine : '')
+      + (bud ? '<br>&nbsp;&nbsp;' + bud : '')
+      + '</div>';
+  }).join('');
+  body.innerHTML = rows + '<div style="color:var(--muted);font-size:10px;margin-top:4px">reset 00:00 UTC = 08:00 TW  ·  cached 5 min</div>';
+}
+async function loadQuota() {
+  try { const r = await fetch('/api/openrouter-quota?_=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); renderQuota(j); } catch (e) { $('quota-body').textContent = 'load failed: ' + e.message; }
+}
+
 // ---- trend (buckets follow scope; newest day leftmost) -----------------
 function renderTrend(data) {
   if (!data || !data.labels || !data.labels.length) {
@@ -980,6 +1016,7 @@ function renderAll() {
   renderTrend(tr || null);
   renderHeatmap(heatmapTrend);
   renderTools(lastTools);
+  if (!window.__quotaLoaded) { window.__quotaLoaded = true; loadQuota(); }
 }
 
 // ---- data loading ------------------------------------------------------

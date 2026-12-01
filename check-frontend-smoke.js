@@ -90,8 +90,8 @@ const provName = (p) => p.provider + '/' + p.model;
 // 1. STATIC STRUCTURE — new IA, old sections gone
 // =====================================================================
 console.log('--- structure ---');
-const SECTIONS = ['sec-headline', 'sec-trend', 'sec-heatmap', 'sec-breakdown', 'sec-tools', 'sec-pricing', 'sec-raw'];
-chk('7 collapsible sections declared', (html.match(/<details class="tool-section[^>]*id="sec-/g) || []).length === 7);
+const SECTIONS = ['sec-headline', 'sec-quota', 'sec-trend', 'sec-heatmap', 'sec-breakdown', 'sec-tools', 'sec-pricing', 'sec-raw'];
+chk('7 collapsible sections declared', (html.match(/<details class="tool-section[^>]*id="sec-/g) || []).length === 8);
 chk('new section ids present', SECTIONS.every((id) => html.includes('id="' + id + '"')));
 chk('removed sections gone (speed/agent/sessions/savings)',
   ['sec-speed', 'sec-agent', 'sec-sessions', 'sec-savings'].every((id) => !html.includes('id="' + id + '"')));
