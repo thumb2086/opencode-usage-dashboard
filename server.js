@@ -871,18 +871,7 @@ function settleBundle(now, msg) {
   // Today/7 days/Month/All is an in-memory swap (1–2ms) instead of a build.
   // Each build is ~25ms of pure in-memory work (no DB hit), and they run one
   // per tick so startup never blocks.
-  setImmediate(() => {
-    const scopes = [1, 7, 30, -1];
-    const warm = (i) => {
-      if (i >= scopes.length) return;
-      try {
-        const r = buildReportFromDb(scopes[i]);
-        if (r && r.stats && r.stats.ok) reportCache[String(scopes[i])] = r;
-      } catch (_) {}
-      setImmediate(() => warm(i + 1));
-    };
-    warm(0);
-  });
+  prewarmReports();
 }
 
 // Pure tool-count scan (no cache side effects) so the worker can run it.
@@ -1368,6 +1357,21 @@ function buildReportFromDb(days) {
   };
 }
 
+function prewarmReports() {
+  setImmediate(() => {
+    const scopes = [1, 7, 30, -1];
+    const warm = (i) => {
+      if (i >= scopes.length) return;
+      try {
+        const r = buildReportFromDb(scopes[i]);
+        if (r && r.stats && r.stats.ok) reportCache[String(scopes[i])] = r;
+      } catch (_) {}
+      setImmediate(() => warm(i + 1));
+    };
+    warm(0);
+  });
+}
+
 function refreshReport(days) {
   const key = String(days);
   const hit = reportCache[key];
@@ -1587,6 +1591,9 @@ async function startServer() {
     const cached = loadBundleCache();
     attrAllCache = cached || null;
     getDb(); // detect schema now, so the worker result lands on a warm handle
+    // Reports for every scope are pure in-memory builds off the bundle: do them
+    // now so the first scope click is a swap, not a build.
+    prewarmReports();
     // Spawn the fresh scan BEFORE the first refresh: while it is in flight the
     // request thread never runs the inline tool scan (toolCountsFor skips it).
     refreshAttrBundle();
