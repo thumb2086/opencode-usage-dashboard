@@ -174,11 +174,9 @@ function orRefresh() {
   run();
 }
 // Free models whose paid twin is not on OpenRouter under the same name.
-// The basis is the provider's own paid listing, so the estimate is honest and
-// still disclosed as a proxy (kind 'openrouter').
-const OR_MANUAL = {
-  'baidu/ernie-5.5-flash-preview:free': 'baidu/ernie-light-dt-1.0-intl',
-};
+// Keep empty: only add an entry when the paid twin is the *same model*,
+// otherwise the estimate is misleading (different model = different price).
+const OR_MANUAL = {};
 
 function orEntry(provider, model) {
   const c = orLoad();
