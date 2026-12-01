@@ -173,6 +173,13 @@ function orRefresh() {
   };
   run();
 }
+// Free models whose paid twin is not on OpenRouter under the same name.
+// The basis is the provider's own paid listing, so the estimate is honest and
+// still disclosed as a proxy (kind 'openrouter').
+const OR_MANUAL = {
+  'baidu/ernie-5.5-flash-preview:free': 'baidu/ernie-light-dt-1.0-intl',
+};
+
 function orEntry(provider, model) {
   const c = orLoad();
   if (!c.models) {
@@ -194,6 +201,9 @@ function orEntry(provider, model) {
     const hits = Object.keys(c.models).filter((id) => id.split('/').pop() === last);
     if (hits.length === 1) return { ...c.models[hits[0]], id: hits[0] };
   }
+  // Manual paid twin (same provider, different name).
+  const manual = OR_MANUAL[`${provider}/${model}`] || OR_MANUAL[model];
+  if (manual && c.models[manual]) return { ...c.models[manual], id: manual };
   return null;
 }
 
