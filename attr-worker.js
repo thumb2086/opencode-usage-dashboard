@@ -4,8 +4,8 @@ if (workerData && workerData.dbPath && !process.env.OPENCODE_DATA) {
 }
 const srv = require('./server.js');
 
-const ITHROTTLE_BATCH = parseInt(process.env.OPENCODE_ITHROTTLE_BATCH || '1000', 10);
-const ITHROTTLE_DELAY_MS = parseInt(process.env.OPENCODE_ITHROTTLE_DELAY_MS || '5', 10);
+const ITHROTTLE_BATCH = parseInt(process.env.OPENCODE_ITHROTTLE_BATCH || '300', 10);
+const ITHROTTLE_DELAY_MS = parseInt(process.env.OPENCODE_ITHROTTLE_DELAY_MS || '15', 10);
 
 function throttle(iteration) {
   if (iteration % ITHROTTLE_BATCH === 0) {

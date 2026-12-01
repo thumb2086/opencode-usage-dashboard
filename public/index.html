@@ -1055,7 +1055,10 @@ async function loadReport(days) {
     const j = await r.json();
     if (j.ok === false) { $('rawText').textContent = t('reportFail'); return null; }
     if (!j.ready || !j.report) {
-      $('rawText').textContent = '⏳ ' + t('generating') + '…';
+      // Never blank a report the user is already reading: keep the current
+      // render and only hint that a refresh is in flight. The spinner text is
+      // for the very first load, when there is nothing to keep.
+      if (!window.__lastReport) $('rawText').textContent = '⏳ ' + t('generating') + '…';
       reportRetry++;
       if (reportRetry < MAX_REPORT_RETRIES) {
         const delay = Math.min(1000 * Math.pow(1.5, reportRetry), 15000);

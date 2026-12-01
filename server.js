@@ -20,9 +20,10 @@ const TREND_MS = 60 * 1000;
 const REPORT_TTL = 10 * 60 * 1000;
 const TOOLS_TTL = 5 * 60 * 1000;
 const STATS_TTL = 10 * 60 * 1000;
-// Backup interval: default 1 hour (was 5 min — far too aggressive for 3GB DB).
-// Configurable via OPENCODE_BACKUP_INTERVAL_MS env var.
-const CACHE_CLEANUP_MS = parseInt(process.env.OPENCODE_BACKUP_INTERVAL_MS || String(60 * 60 * 1000), 10);
+// Backup interval: default 6 hours. Copying + gzipping a 2.8GB DB is heavy
+// disk work; doing it hourly made the whole machine stutter.
+// Configurable via OPENCODE_BACKUP_INTERVAL_MS env var; 0 disables auto backup.
+const CACHE_CLEANUP_MS = parseInt(process.env.OPENCODE_BACKUP_INTERVAL_MS || String(6 * 60 * 60 * 1000), 10);
 const BACKUP_DIR = path.join(__dirname, 'backups');
 const BACKUP_RETENTION = parseInt(process.env.OPENCODE_BACKUP_RETENTION || '3', 10) || 3;
 // Set OPENCODE_BACKUP_INTERVAL_MS=0 to disable auto backup entirely
@@ -348,9 +349,11 @@ const ATTR_TTL = 300000;
 const MIN_SCAN_INTERVAL = parseInt(process.env.OPENCODE_MIN_SCAN_INTERVAL_MS || String(30 * 60 * 1000), 10);
 
 // I/O throttling for the attr worker: process N rows, then yield for M ms.
-// Prevents the worker from saturating the disk. Configurable via env vars.
-const ITHROTTLE_BATCH = parseInt(process.env.OPENCODE_ITHROTTLE_BATCH || '1000', 10); // rows per yield
-const ITHROTTLE_DELAY_MS = parseInt(process.env.OPENCODE_ITHROTTLE_DELAY_MS || '5', 10); // ms to sleep
+// Defaults are deliberately gentle: a 3GB DB scanned at 1000 rows/5ms saturated
+// the physical disk and made other programs stutter. 300 rows/15ms is slower
+// overall but stays well under the disk's attention.
+const ITHROTTLE_BATCH = parseInt(process.env.OPENCODE_ITHROTTLE_BATCH || '300', 10); // rows per yield
+const ITHROTTLE_DELAY_MS = parseInt(process.env.OPENCODE_ITHROTTLE_DELAY_MS || '15', 10); // ms to sleep
 // Tool counts change slowly but the embedded-content scan costs ~2.8s on a
 // 2.7GB live DB, so it is computed by the stats WORKER (see spawnAttrWorker)
 // and only ever READ here. `fromWorker` marks worker-supplied data, which is
@@ -864,11 +867,21 @@ function settleBundle(now, msg) {
   if (typeof refresh === 'function') Promise.resolve(refresh()).catch(() => {});
   // The default scope is the first thing on screen: build it the moment the
   // bundle lands so the opening view never shows a "generating" spinner.
+  // Prewarm EVERY scope the global switch can show, so the first click on
+  // Today/7 days/Month/All is an in-memory swap (1–2ms) instead of a build.
+  // Each build is ~25ms of pure in-memory work (no DB hit), and they run one
+  // per tick so startup never blocks.
   setImmediate(() => {
-    try {
-      const r = buildReportFromDb(1);
-      if (r && r.stats && r.stats.ok) reportCache['1'] = r;
-    } catch (_) {}
+    const scopes = [1, 7, 30, -1];
+    const warm = (i) => {
+      if (i >= scopes.length) return;
+      try {
+        const r = buildReportFromDb(scopes[i]);
+        if (r && r.stats && r.stats.ok) reportCache[String(scopes[i])] = r;
+      } catch (_) {}
+      setImmediate(() => warm(i + 1));
+    };
+    warm(0);
   });
 }
 
