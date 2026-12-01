@@ -1584,6 +1584,7 @@ async function startServer() {
 
 (async () => {
   try {
+    await startServer();
     // Serve the persisted bundle + tool counts IMMEDIATELY. Nothing on this
     // path touches the live DB, so the first request answers in milliseconds
     // instead of waiting out a 3-29s scan.
@@ -1616,17 +1617,12 @@ async function startServer() {
         if (r && r.stats && r.stats.ok) reportCache[String(d)] = r;
       } catch (_) {}
     }
-    for (const d of [7, 30, 90]) {
+    for (const d of [1, 7, 30, 90]) {
       try {
         const t = await generateTrend(d);
         if (t) trendCache[String(d)] = t;
       } catch (_) {}
     }
-    // Open the port only once there is real data to paint. Listening first made
-    // the browser paint an empty "updating" shell and then swap in numbers,
-    // which is exactly what a 16s LCP looks like. With a cache present this is
-    // ~1s after launch; on a cold machine the wait is the scan itself.
-    await startServer();
     setInterval(refresh, REFRESH_MS);
     setInterval(refreshModels, 60000);
     setInterval(refreshAttrBundle, 60000);
