@@ -1,6 +1,6 @@
 {
   "name": "opencode-statboard",
-  "version": "2.10.22",
+  "version": "2.10.23",
   "description": "Real-time dashboard for opencode token usage and cost statistics",
   "main": "server.js",
   "bin": {

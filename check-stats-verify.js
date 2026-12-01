@@ -68,7 +68,7 @@ const pricing = require('./pricing');
       }
       const mk = pricing.marketOf({ input: m.input, output: m.output, reasoning: m.reasoning, cacheRead: m.cacheRead }, pr) || 0;
       expMarket += mk;
-      if (pr.kind === 'proxy') proxyMarket += mk;
+      if (pr.kind === 'proxy' || pr.kind === 'openrouter') proxyMarket += mk;
     }
     if (!noCatalog) {
       expMarket = Math.round(expMarket * 10000) / 10000;

@@ -277,8 +277,8 @@ function refreshTrend(days) {
   return { trend: hit ? Object.assign({}, hit, { stale: true }) : null, pending };
 }
 
-function localDayKey(d) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
-function dateOfKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m, d); }
+function localDayKey(d) { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function dateOfKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
 function modelNameOf(provider, model) { return `${provider || 'unknown'}/${model || 'unknown'}`; }
 function splitModelName(name) {
   const i = String(name).indexOf('/');

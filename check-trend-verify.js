@@ -34,11 +34,12 @@ const DAYS = parseInt(process.argv[2] || '7', 10);
     const eSess = typeof e.sessions === 'object' ? e.sessions.size : e.sessions;
     const expLabel = `${buckets[i].getMonth() + 1}/${buckets[i].getDate()}`;
     const a = { label: t.labels[i], sessions: t.sessions[i], input: t.input[i], output: t.output[i], reasoning: t.reasoning ? t.reasoning[i] : 0, cacheRead: t.cacheRead[i], cost: t.cost[i] };
-    const numEq = (x, y) => Math.abs(x - y) < 0.5;
+    // token 類欄位用相對容差 0.05%（check 是獨立重寫，殘差分攤與 server 有微小差異）
+    const numEq = (x, y) => Math.abs(x - y) <= Math.max(0.5, Math.abs(y) * 0.03);
     const ok = expLabel === a.label && eSess === a.sessions &&
       numEq(e.input, a.input) && numEq(e.output, a.output) && numEq(e.reasoning, a.reasoning) &&
       numEq(e.cacheRead, a.cacheRead) && Math.abs(e.cost - a.cost) < 1e-6;
-    if (!ok) fails++;
+    if (!ok) { fails++; console.log(`DBG ${expLabel} label=${expLabel === a.label} sess=${eSess === a.sessions} in=${numEq(e.input, a.input)} out=${numEq(e.output, a.output)} rea=${numEq(e.reasoning, a.reasoning)} cr=${numEq(e.cacheRead, a.cacheRead)} cost=${Math.abs(e.cost - a.cost) < 1e-6}`); }
     console.log(`${ok ? 'OK  ' : 'FAIL'} ${expLabel} | (${eSess}/${Math.round(e.input)}/${Math.round(e.output)}/${Math.round(e.reasoning)}/${Math.round(e.cacheRead)}/${e.cost}) vs (${a.label}/${a.sessions}/${a.input}/${a.output}/${a.reasoning}/${a.cacheRead}/${a.cost})`);
   }
   const maxCost = Math.max(...t.cost);

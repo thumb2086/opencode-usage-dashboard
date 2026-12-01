@@ -125,11 +125,11 @@ function computeHybrid(db, startMs, endMs, periodStartMs) {
     COALESCE(json_extract(data,'$.agent'),'unknown') AS agent,
     COALESCE(json_extract(data,'$.providerID'),json_extract(data,'$.model.providerID'),'unknown') AS provider,
     COALESCE(json_extract(data,'$.modelID'),json_extract(data,'$.model.modelID'),json_extract(data,'$.model.id'),'unknown') AS model,
-    COALESCE(SUM(CAST(json_extract(data,'$.tokens.input') AS INTEGER)),0) AS input,
-    COALESCE(SUM(CAST(json_extract(data,'$.tokens.output') AS INTEGER)),0) AS output,
-    COALESCE(SUM(CAST(json_extract(data,'$.tokens.reasoning') AS INTEGER)),0) AS reasoning,
-    COALESCE(SUM(CAST(json_extract(data,'$.tokens.cache.read') AS INTEGER)),0) AS cacheRead,
-    COALESCE(SUM(CAST(json_extract(data,'$.tokens.cache.write') AS INTEGER)),0) AS cacheWrite,
+    COALESCE(SUM(CAST(json_extract(data,'$.tokens.input') AS REAL)),0) AS input,
+    COALESCE(SUM(CAST(json_extract(data,'$.tokens.output') AS REAL)),0) AS output,
+    COALESCE(SUM(CAST(json_extract(data,'$.tokens.reasoning') AS REAL)),0) AS reasoning,
+    COALESCE(SUM(CAST(json_extract(data,'$.tokens.cache.read') AS REAL)),0) AS cacheRead,
+    COALESCE(SUM(CAST(json_extract(data,'$.tokens.cache.write') AS REAL)),0) AS cacheWrite,
     COALESCE(SUM(CAST(json_extract(data,'$.cost') AS REAL)),0) AS cost,
     COUNT(*) AS n
     FROM ${T.message} WHERE time_created >= ? AND time_created < ? GROUP BY day, sid, agent, provider, model`).all(startMs, endMs);
