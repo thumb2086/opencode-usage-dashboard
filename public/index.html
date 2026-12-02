@@ -791,8 +791,26 @@ function renderQuota(q) {
   }).join('');
   body.innerHTML = rows + '<div style="color:var(--muted);font-size:10px;margin-top:8px;text-align:center">' + t('quotaReset') + '  ·  ' + t('cached') + '</div>';
 }
+// Single-flight: concurrent callers share one in-flight request instead of
+// each firing 3 live HTTPS calls to openrouter.ai (that pile-up is what made
+// the panel stay empty and the page feel slow).
+let quotaInFlight = null;
 async function loadQuota() {
-  try { const r = await fetch('/api/openrouter-quota?_=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); renderQuota(j); } catch (e) { $('quota-body').textContent = 'load failed: ' + e.message; }
+  if (quotaInFlight) return quotaInFlight;
+  quotaInFlight = (async () => {
+    try {
+      const r = await fetch('/api/openrouter-quota?_=' + Date.now(), { cache: 'no-store' });
+      const j = await r.json();
+      renderQuota(j);
+      return j;
+    } catch (e) {
+      $('quota-body').textContent = 'load failed: ' + e.message;
+      return null;
+    } finally {
+      quotaInFlight = null;
+    }
+  })();
+  return quotaInFlight;
 }
 
 // ---- trend (buckets follow scope; newest day leftmost) -----------------
@@ -1033,7 +1051,9 @@ function renderAll() {
   renderTrend(tr || null);
   renderHeatmap(heatmapTrend);
   renderTools(lastTools);
-  loadQuota(); // always refresh quota on render (server caches 5 min, so this is cheap)
+  // Quota is refreshed by its own 5s interval, not on every render: renderAll
+  // runs on each poll/scope change, and firing a quota fetch from all of them
+  // piled up live HTTPS calls and left the panel blank.
 }
 
 // ---- data loading ------------------------------------------------------

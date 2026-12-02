@@ -1566,6 +1566,7 @@ const server = http.createServer(async (req, res) => {
 const OR_KEY_FILE = path.join(process.env.USERPROFILE || process.env.HOME || '', '.thumb-secrets', 'openrouter-keys.txt');
 const OR_QUOTA_TTL = 5 * 60 * 1000;
 let orQuotaCache = { at: 0, data: null };
+let orQuotaInFlight = null; // single-flight: concurrent callers share one round
 
 function readOpenRouterKeys() {
   const keys = [];
@@ -1589,14 +1590,26 @@ function readOpenRouterKeys() {
 async function fetchOpenRouterQuota() {
   const now = Date.now();
   if (orQuotaCache.data && now - orQuotaCache.at < OR_QUOTA_TTL) return orQuotaCache.data;
-  const keys = readOpenRouterKeys();
-  if (keys.length === 0) return { ok: false, error: 'no keys found', accounts: [] };
-  const accounts = [];
-  for (const { label, key } of keys) {
-    try {
-      const r = await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + key } });
-      if (!r.ok) { accounts.push({ label, error: 'HTTP ' + r.status }); continue; }
-      const j = await r.json();
+  // Single-flight: if a round is already running, wait for it instead of
+  // starting a second one (each round is 3 live HTTPS calls).
+  if (orQuotaInFlight) return orQuotaInFlight;
+  orQuotaInFlight = (async () => {
+    const keys = readOpenRouterKeys();
+    if (keys.length === 0) return { ok: false, error: 'no keys found', accounts: [] };
+    const accounts = [];
+    for (const { label, key } of keys) {
+      try {
+        // Per-key timeout so one hanging network call cannot stall the panel.
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 6000);
+        let r;
+        try {
+          r = await fetch('https://openrouter.ai/api/v1/key', { headers: { Authorization: 'Bearer ' + key }, signal: ac.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!r.ok) { accounts.push({ label, error: 'HTTP ' + r.status }); continue; }
+        const j = await r.json();
       const d = j.data || {};
       const eb = d.effective_budget || {};
       // free_model_daily_requests is account-level (shared across all keys of the same account).
@@ -1615,10 +1628,16 @@ async function fetchOpenRouterQuota() {
         fetchedAt: now,
       });
     } catch (e) { accounts.push({ label, error: String(e && e.message || e) }); }
+    }
+    const result = { ok: true, accounts, fetchedAt: Date.now(), resetUtc: '00:00 UTC (08:00 TW)' };
+    orQuotaCache = { at: Date.now(), data: result };
+    return result;
+  })();
+  try {
+    return await orQuotaInFlight;
+  } finally {
+    orQuotaInFlight = null;
   }
-  const result = { ok: true, accounts, fetchedAt: now, resetUtc: '00:00 UTC (08:00 TW)' };
-  orQuotaCache = { at: now, data: result };
-  return result;
 }
 
 
