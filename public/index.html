@@ -763,18 +763,28 @@ function renderQuota(q) {
     const used = fmtUsd(a.usedUsd || 0);
     const lim = a.limitUsd != null ? fmtUsd(a.limitUsd) : 'unlimited';
     const pct = (a.limitUsd && a.limitUsd > 0) ? Math.round(((a.usedUsd || 0) / a.limitUsd) * 100) : null;
+    const freePct = (free.limit && free.limit > 0) ? Math.round((free.used / free.limit) * 100) : 0;
     const freeLine = free.limit != null
-      ? 'free RPD ' + fmt(free.used) + '/' + fmt(free.limit) + ' (left ' + fmt(free.remaining) + ')'
+      ? '<div style="margin-top:4px">free RPD ' + fmt(free.used) + '/' + fmt(free.limit) + ' (left ' + fmt(free.remaining) + ')</div>'
+        + '<div class="track" style="margin-top:2px"><div class="fill" style="width:' + freePct + '%;background:' + (freePct > 80 ? 'var(--out)' : 'var(--in)') + '"></div></div>'
       : '';
-    const bud = a.budgetRemaining != null ? 'budget left ' + fmtUsd(a.budgetRemaining) + (a.budgetResetInterval ? ' (resets ' + a.budgetResetInterval + ')' : '') : '';
-    return '<div style="margin-bottom:6px"><b>' + esc(a.label) + '</b>'
-      + '  remaining ' + rem + ' / ' + lim + (pct != null ? ' (' + pct + '% used)' : '')
-      + '  used ' + used + (a.isFreeTier ? '  [free tier]' : '')
-      + (freeLine ? '<br>&nbsp;&nbsp;' + freeLine : '')
-      + (bud ? '<br>&nbsp;&nbsp;' + bud : '')
+    const bud = a.budgetRemaining != null ? '<div style="margin-top:4px;color:var(--muted)">budget left ' + fmtUsd(a.budgetRemaining) + '</div>' : '';
+    const barColor = pct != null && pct > 80 ? 'var(--out)' : pct != null && pct > 50 ? 'var(--cache)' : 'var(--in)';
+    return '<div style="margin-bottom:12px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+      + '<b style="color:var(--text)">' + esc(a.label) + '</b>'
+      + '<span style="font-size:11px;color:var(--muted)">' + (a.isFreeTier ? '[free tier]' : '') + '</span>'
+      + '</div>'
+      + '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">'
+      + '<span>remaining <b>' + rem + '</b> / ' + lim + '</span>'
+      + '<span style="color:var(--muted)">used ' + used + '</span>'
+      + '</div>'
+      + (pct != null ? '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + barColor + '"></div></div>' : '')
+      + freeLine
+      + bud
       + '</div>';
   }).join('');
-  body.innerHTML = rows + '<div style="color:var(--muted);font-size:10px;margin-top:4px">reset 00:00 UTC = 08:00 TW  ·  cached 5 min</div>';
+  body.innerHTML = rows + '<div style="color:var(--muted);font-size:10px;margin-top:8px;text-align:center">reset 00:00 UTC = 08:00 TW  ·  cached 5 min</div>';
 }
 async function loadQuota() {
   try { const r = await fetch('/api/openrouter-quota?_=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); renderQuota(j); } catch (e) { $('quota-body').textContent = 'load failed: ' + e.message; }
