@@ -1574,6 +1574,11 @@ const OR_QUOTA_TTL = 5 * 60 * 1000;
 let orQuotaCache = { at: 0, data: null };
 let orQuotaInFlight = null; // single-flight: concurrent callers share one round
 
+// Labels listed here (comma separated) are not queried or shown. Defaults to
+// PRIMARY: it is a top-up key the user does not want monitored.
+const OR_KEY_IGNORE = (process.env.OPENROUTER_KEY_IGNORE || 'PRIMARY')
+  .split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+
 function readOpenRouterKeys() {
   const keys = [];
   for (const name of ['OPENROUTER_API_KEY', 'OPENROUTER_API_KEY_PRIMARY', 'OPENROUTER_API_KEY_FREE']) {
@@ -1590,7 +1595,12 @@ function readOpenRouterKeys() {
     } catch (_) { /* no file: skip */ }
   }
   const seen = new Set();
-  return keys.filter((k) => { if (seen.has(k.key)) return false; seen.add(k.key); return true; });
+  return keys.filter((k) => {
+    if (OR_KEY_IGNORE.indexOf(k.label.toUpperCase()) >= 0) return false;
+    if (seen.has(k.key)) return false;
+    seen.add(k.key);
+    return true;
+  });
 }
 
 // Stale-while-revalidate: the request path NEVER waits on the network. A cold

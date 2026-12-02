@@ -101,6 +101,7 @@ This ensures multi-day sessions (e.g. a session created Monday, updated Thursday
 - `OC_PORT` — Listening port (default 4868, auto-fallbacks +5)
 - `OPENCODE_DATA` — Custom path to `opencode.db`
 - `OPENCODE_BACKUP_RETENTION` — Max backup dirs (default 3)
+- `OPENROUTER_KEY_IGNORE` — Comma separated key labels to skip in the quota panel (default `PRIMARY`)
 
 ## Verification
 
