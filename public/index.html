@@ -1033,7 +1033,7 @@ function renderAll() {
   renderTrend(tr || null);
   renderHeatmap(heatmapTrend);
   renderTools(lastTools);
-  if (!window.__quotaLoaded) { window.__quotaLoaded = true; loadQuota(); }
+  loadQuota(); // always refresh quota on render (server caches 5 min, so this is cheap)
 }
 
 // ---- data loading ------------------------------------------------------
@@ -1074,7 +1074,6 @@ async function poll() {
     lastUpdatedText = t('lastUpdated') + ' ' + time + ' (' + t('dataAgo') + ' ' + ago + 's)';
     $('updated').textContent = lastUpdatedText;
     refreshCurrentReport(); // auto-refresh report panels
-    loadQuota(); // keep quota/RPD fresh on a 24/7 dashboard (server caches 5 min, so this is cheap)
     return j;
   } catch (e) {
     $('updated').textContent = t('connFail') + ': ' + e.message;
