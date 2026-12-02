@@ -636,7 +636,7 @@ function renderReport(rep) {
   const avgTokensDay = o.days > 0 ? dayTokTotal / o.days : null;
   const meta = [t('sessionsLabel') + ' ' + fmt(o.sessions), t('messagesLabel') + ' ' + fmt(o.messages),
     t('daysLabel') + ' ' + fmt(o.days), t('avgCostDay') + ' ' + fmtCost(c.avgDay),
-    t('avgTokensDay') + ' ' + (avgTokensDay != null ? fmt(avgTokensDay) : EM),
+    t('avgTokensDay') + ' ' + (avgTokensDay != null ? fmt(avgTokensDay) : '—'),
     t('avgTokensSession') + ' ' + fmt(c.avgTokensSession), t('medianTokensSession') + ' ' + fmt(c.medianTokensSession)];
   $('hl-meta').textContent = meta.join('  ·  ');
 
@@ -750,14 +750,14 @@ function renderPricing(rep) {
   $('pricing-empty').textContent = prov.length ? '' : t('noData');
 }
 
-function fmtUsd(v) { if (v == null) return EM; return '$' + Number(v).toFixed(4); }
+function fmtUsd(v) { if (v == null) return '—'; return '$' + Number(v).toFixed(4); }
 function renderQuota(q) {
   const body = $('quota-body');
   if (!q || !q.ok) { body.textContent = q && q.error ? q.error : t('noData'); return; }
   const rows = (q.accounts || []).map((a) => {
     if (a.error) return '<div style="color:var(--err)">' + esc(a.label) + ': ' + esc(a.error) + '</div>';
     const free = a.freeModelDaily || {};
-    const rem = a.remainingUsd != null ? fmtUsd(a.remainingUsd) : EM;
+    const rem = a.remainingUsd != null ? fmtUsd(a.remainingUsd) : '—';
     const used = fmtUsd(a.usedUsd || 0);
     const lim = a.limitUsd != null ? fmtUsd(a.limitUsd) : 'unlimited';
     const pct = (a.limitUsd && a.limitUsd > 0) ? Math.round(((a.usedUsd || 0) / a.limitUsd) * 100) : null;
