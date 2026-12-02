@@ -1069,6 +1069,7 @@ async function poll() {
       renderTrend(null);
     }
     renderTools(lastTools);
+    loadQuota(); // refresh quota after data load
     const ago = Math.round((Date.now() - (j.generatedAt || 0)) / 1000);
     const time = new Date().toLocaleTimeString(lang === 'zh-TW' ? 'zh-TW' : 'en', { hour12: false });
     lastUpdatedText = t('lastUpdated') + ' ' + time + ' (' + t('dataAgo') + ' ' + ago + 's)';
