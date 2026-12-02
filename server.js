@@ -1537,10 +1537,8 @@ const server = http.createServer(async (req, res) => {
       respond({ ok: true, path: dbPath, files, totalSize, pragma });
     } catch (e) { respond({ ok: false, error: e.message }); }
   } else if (u === '/api/openrouter-quota') {
-    try {
-      const q = await fetchOpenRouterQuota();
-      respond(q);
-    } catch (e) { respond({ ok: false, error: e.message, accounts: [] }); }
+    // Never await the network on the request path (see getOpenRouterQuota).
+    respond(getOpenRouterQuota());
   } else if (u === '/') {
     loadIndexHtml((err, data) => {
       if (err) {
@@ -1587,19 +1585,41 @@ function readOpenRouterKeys() {
   return keys.filter((k) => { if (seen.has(k.key)) return false; seen.add(k.key); return true; });
 }
 
-async function fetchOpenRouterQuota() {
+// Stale-while-revalidate: the request path NEVER waits on the network. A cold
+// cache answers immediately (pending:true) and a background round fills it in.
+// Awaiting live HTTPS here is what hung the panel: Node's fetch has no default
+// timeout, so one stalled call froze the endpoint and single-flight made it
+// permanent.
+function getOpenRouterQuota() {
   const now = Date.now();
-  if (orQuotaCache.data && now - orQuotaCache.at < OR_QUOTA_TTL) return orQuotaCache.data;
-  // Single-flight: if a round is already running, wait for it instead of
-  // starting a second one (each round is 3 live HTTPS calls).
+  if (orQuotaCache.data && now - orQuotaCache.at < OR_QUOTA_TTL) {
+    return { ...orQuotaCache.data, cached: true, ageMs: now - orQuotaCache.at };
+  }
+  kickOpenRouterQuota(); // background refresh, not awaited
+  if (orQuotaCache.data) {
+    // Serve stale rather than nothing while the refresh runs.
+    return { ...orQuotaCache.data, stale: true, ageMs: now - orQuotaCache.at, pending: true };
+  }
+  return { ok: true, accounts: [], pending: true, fetchedAt: 0, resetUtc: '00:00 UTC (08:00 TW)' };
+}
+
+// Hard cap for the whole round, json() included (the per-key AbortController
+// only covered the response headers, not the body read).
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('quota round timeout')), ms)),
+  ]);
+}
+
+function kickOpenRouterQuota() {
   if (orQuotaInFlight) return orQuotaInFlight;
-  orQuotaInFlight = (async () => {
+  orQuotaInFlight = withTimeout((async () => {
     const keys = readOpenRouterKeys();
     if (keys.length === 0) return { ok: false, error: 'no keys found', accounts: [] };
     const accounts = [];
     for (const { label, key } of keys) {
       try {
-        // Per-key timeout so one hanging network call cannot stall the panel.
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), 6000);
         let r;
@@ -1632,12 +1652,11 @@ async function fetchOpenRouterQuota() {
     const result = { ok: true, accounts, fetchedAt: Date.now(), resetUtc: '00:00 UTC (08:00 TW)' };
     orQuotaCache = { at: Date.now(), data: result };
     return result;
-  })();
-  try {
-    return await orQuotaInFlight;
-  } finally {
-    orQuotaInFlight = null;
-  }
+  })(), 25000);
+  orQuotaInFlight
+    .catch(() => {}) // never leave an unhandled rejection on the background round
+    .finally(() => { orQuotaInFlight = null; });
+  return orQuotaInFlight;
 }
 
 
