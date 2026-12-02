@@ -1600,14 +1600,14 @@ async function fetchOpenRouterQuota() {
       const d = j.data || {};
       const eb = d.effective_budget || {};
       // free_model_daily_requests is account-level (shared across all keys of the same account).
-      // Only show RPD for the free tier key; paid keys don't have their own RPD.
+      // Show RPD for all keys so the user can see the account's daily free model usage.
       const isFree = !!d.is_free_tier;
       accounts.push({
         label, limitUsd: d.limit != null ? d.limit : null, usedUsd: d.usage || 0,
         remainingUsd: d.limit_remaining != null ? d.limit_remaining : null,
         dailyUsed: d.usage_daily || 0, weeklyUsed: d.usage_weekly || 0, monthlyUsed: d.usage_monthly || 0,
         isFreeTier: isFree, expiresAt: d.expires_at || null,
-        freeModelDaily: isFree ? (d.free_model_daily_requests || null) : null,
+        freeModelDaily: d.free_model_daily_requests || null,
         budgetScope: eb.scope || null, budgetLimit: eb.limit_usd != null ? eb.limit_usd : null,
         budgetSpend: eb.spend_usd != null ? eb.spend_usd : null,
         budgetRemaining: eb.remaining_usd != null ? eb.remaining_usd : null,
