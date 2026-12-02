@@ -1069,7 +1069,6 @@ async function poll() {
       renderTrend(null);
     }
     renderTools(lastTools);
-    loadQuota(); // refresh quota after data load
     const ago = Math.round((Date.now() - (j.generatedAt || 0)) / 1000);
     const time = new Date().toLocaleTimeString(lang === 'zh-TW' ? 'zh-TW' : 'en', { hour12: false });
     lastUpdatedText = t('lastUpdated') + ' ' + time + ' (' + t('dataAgo') + ' ' + ago + 's)';
@@ -1250,6 +1249,8 @@ poll();
 setInterval(poll, 15000);
 loadReport(scopeDays);
 loadHeatmap().then(renderHeatmap);
+loadQuota(); // initial quota load
+setInterval(loadQuota, 5000); // refresh quota every 5s (server caches 5 min)
 </script>
 </body>
 </html>
