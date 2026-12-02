@@ -14,6 +14,21 @@ let Database;
 try { Database = require('better-sqlite3'); } catch (_) { Database = null; }
 const pricing = require('./pricing');
 
+// The report/trend endpoints only ever have four real scopes (the four pills in
+// the UI). `days` used to be taken straight from the query string, so
+// `?days=abc` fell through `parseInt(...) || 0` to 0 (= Daily) and every distinct
+// value minted its own reportCache/trendCache entry that nothing ever evicted
+// (cleanup runs every CACHE_CLEANUP_MS = 6h by default). Normalize to the known
+// set so an arbitrary query param cannot pick a scope or grow the cache.
+const SCOPE_DAYS = [-1, 1, 7, 30];
+const DEFAULT_SCOPE = 7;
+// Upper bound on reportCache/trendCache entries (see cleanExpiredCache).
+const CACHE_MAX_KEYS = 16;
+function normalizeScope(days) {
+  const n = parseInt(days, 10);
+  return SCOPE_DAYS.includes(n) ? n : DEFAULT_SCOPE;
+}
+
 const PORT = parseInt(process.env.OC_PORT || '4868', 10);
 const REFRESH_MS = 15000;
 const TREND_MS = 60 * 1000;
@@ -213,6 +228,14 @@ function cleanExpiredCache(cache, ttl) {
     if (cache[key] && cache[key].generatedAt && now - cache[key].generatedAt > ttl) {
       delete cache[key];
     }
+  }
+  // Hard cap as a backstop: expiry alone is not a bound if a caller keeps
+  // minting keys faster than the (6h by default) cleanup interval. Drop the
+  // oldest entries first.
+  const keys = Object.keys(cache);
+  if (keys.length > CACHE_MAX_KEYS) {
+    keys.sort((a, b) => (cache[a].generatedAt || 0) - (cache[b].generatedAt || 0));
+    for (const k of keys.slice(0, keys.length - CACHE_MAX_KEYS)) delete cache[k];
   }
 }
 
@@ -1427,7 +1450,7 @@ const server = http.createServer(async (req, res) => {
   };
 
   if (u === '/api/stats') {
-    const days = parseInt(url.searchParams.get('days') || '7', 10) || 7;
+    const days = normalizeScope(url.searchParams.get('days') || DEFAULT_SCOPE);
     const r = refreshTrend(days);
     respond({
       ok: !!state.data,
@@ -1441,7 +1464,7 @@ const server = http.createServer(async (req, res) => {
     });
   } else if (u === '/api/report') {
     const daysParam = url.searchParams.get('days');
-    const days = daysParam !== null ? (parseInt(daysParam, 10) || 0) : 0;
+    const days = daysParam !== null ? normalizeScope(daysParam) : 0;
     const r = refreshReport(days);
     respond({
       ok: true,
