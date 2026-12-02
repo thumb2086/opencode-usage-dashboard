@@ -1539,6 +1539,14 @@ const server = http.createServer(async (req, res) => {
   } else if (u === '/api/openrouter-quota') {
     // Never await the network on the request path (see getOpenRouterQuota).
     respond(getOpenRouterQuota());
+  } else if (u === '/favicon.ico') {
+    // Inline 1x1 transparent PNG: browsers request this automatically and a
+    // 404 here shows up as a console error on every page load.
+    const b64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.end(Buffer.from(b64, 'base64'));
   } else if (u === '/') {
     loadIndexHtml((err, data) => {
       if (err) {
@@ -1619,6 +1627,7 @@ function kickOpenRouterQuota() {
     if (keys.length === 0) return { ok: false, error: 'no keys found', accounts: [] };
     const accounts = [];
     for (const { label, key } of keys) {
+      const now = Date.now();
       try {
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), 6000);
