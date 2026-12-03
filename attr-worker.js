@@ -26,5 +26,7 @@ function throttle(iteration) {
     tools: { embedded: srv.getEmbeddedToolsFlag(), startMs: workerData.toolsStartMs || 0, counts },
   });
 })().catch((e) => {
-  parentPort.postMessage({ ok: false, error: (e && e.message) || String(e) });
+  // Include the stack: "Cannot read properties of null" alone cannot be
+  // located, and this catch is the only place the main thread ever sees it.
+  parentPort.postMessage({ ok: false, error: (e && e.message) || String(e), stack: String(e && e.stack || '').split(/\r?\n/).slice(0, 6).join(' ~ ') });
 });

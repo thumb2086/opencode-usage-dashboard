@@ -855,7 +855,7 @@ function spawnAttrWorker(now, rev) {
     if (settled) return;
     settled = true;
     try { w.terminate(); } catch (_) {}
-    if (!m || !m.ok) return failBundle((m && m.error) || 'unknown worker error');
+    if (!m || !m.ok) return failBundle(((m && m.error) || 'unknown worker error') + (m && m.stack ? ' | ' + m.stack : ''));
     try {
       const a = reviveBundle(JSON.parse(m.json));
       a.builtAt = m.builtAt;
