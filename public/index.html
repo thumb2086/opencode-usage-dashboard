@@ -96,13 +96,13 @@
   .heatmap-wrap { display: flex; flex-direction: column; gap: 10px; }
   .heatmap-body { display: flex; gap: 8px; }
   .heatmap-days { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
-  .heatmap-days span { height: 18px; line-height: 18px; width: 24px; text-align: right; }
+  .heatmap-days span { height: 20px; line-height: 20px; width: 24px; text-align: right; }
   .heatmap-main { display: flex; flex-direction: column; gap: 6px; }
   .heatmap-months { display: flex; gap: 4px; font-size: 11px; color: var(--muted); }
   .heatmap-months span { flex: 1; text-align: left; overflow: visible; white-space: nowrap; }
   .heatmap-grid { display: flex; gap: 4px; }
   .heatmap-grid .hm-week { display: flex; flex-direction: column; gap: 4px; }
-  .hm-cell { width: 18px; height: 18px; border-radius: 3px; background: var(--card2); border: 1px solid var(--border); box-sizing: border-box; }
+  .hm-cell { width: 20px; height: 20px; border-radius: 3px; background: var(--card2); border: 1px solid var(--border); box-sizing: border-box; }
   /* Heatmap color scale: 10 levels from cool to hot */
   .hm-cell.hm-0 { background: var(--card2); }
   .hm-cell.hm-1 { background: #0d47a1; }   /* Deep blue */
@@ -128,7 +128,7 @@
   .hm-cell.hm-20 { background: #c62828; }
   .hm-cell.hm-21 { background: #b71c1c; }
   .heatmap-legend { display: flex; gap: 5px; align-items: center; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
-  .heatmap-legend .hm-cell { width: 16px; height: 16px; }
+  .heatmap-legend .hm-cell { width: 18px; height: 18px; }
   .legend { display: flex; gap: 18px; font-size: 12px; color: var(--muted); margin-bottom: 14px; flex-wrap: wrap; }
   .legend span { display: flex; align-items: center; gap: 7px; }
   .sw { width: 13px; height: 13px; border-radius: 3px; display: inline-block; }
@@ -772,6 +772,9 @@ function fmtUsd(v) { if (v == null) return '—'; return '$' + Number(v).toFixed
 function renderQuota(q) {
   const body = $('quota-body');
   if (!q || !q.ok) { body.textContent = q && q.error ? q.error : t('noData'); return; }
+  // Cold cache: the background round is still fetching. Say so instead of
+  // rendering an empty panel that looks broken.
+  if (q.pending && !(q.accounts || []).length) { body.innerHTML = '<div style="padding:12px 0;color:var(--muted)">⏳ ' + t('loading') + '</div>'; return; }
   const rows = (q.accounts || []).map((a) => {
     if (a.error) return '<div style="color:var(--err)">' + esc(a.label) + ': ' + esc(a.error) + '</div>';
     const free = a.freeModelDaily || {};
