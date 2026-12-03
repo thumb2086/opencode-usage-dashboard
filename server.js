@@ -21,12 +21,18 @@ const pricing = require('./pricing');
 // (cleanup runs every CACHE_CLEANUP_MS = 6h by default). Normalize to the known
 // set so an arbitrary query param cannot pick a scope or grow the cache.
 const SCOPE_DAYS = [-1, 1, 7, 30];
+// The heatmap fetches /api/stats?days=90 for its 90-day window. 90 is not a
+// report scope, but normalizeScope must not fold it into 7 — that shrank the
+// heatmap to a single week (v2.10.35 regression).
+const TREND_EXTRA_DAYS = [90];
 const DEFAULT_SCOPE = 7;
 // Upper bound on reportCache/trendCache entries (see cleanExpiredCache).
 const CACHE_MAX_KEYS = 16;
 function normalizeScope(days) {
   const n = parseInt(days, 10);
-  return SCOPE_DAYS.includes(n) ? n : DEFAULT_SCOPE;
+  if (SCOPE_DAYS.includes(n)) return n;
+  if (TREND_EXTRA_DAYS.includes(n)) return n; // heatmap's 90-day trend bucket
+  return DEFAULT_SCOPE;
 }
 
 const PORT = parseInt(process.env.OC_PORT || '4868', 10);
