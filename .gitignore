@@ -5,3 +5,5 @@ backups/
 .env
 
 .attr-bundle.json
+
+.worker-dbg.js
